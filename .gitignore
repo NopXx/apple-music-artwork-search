@@ -6,3 +6,7 @@ node_modules/
 .claude/
 *.log
 main.swift
+
+# Rust build output
+target/
+bench/results/

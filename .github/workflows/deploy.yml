@@ -1,5 +1,8 @@
 name: Deploy
 
+# Build the Rust image on GitHub, push it to GHCR, then have the VPS pull it.
+# The VPS never compiles anything (it has ~1 GB free RAM; a Rust LTO build needs more).
+
 on:
   push:
     branches:
@@ -10,23 +13,69 @@ concurrency:
   group: deploy
   cancel-in-progress: false
 
+env:
+  IMAGE: ghcr.io/nopxx/apple-music-artwork-search
+
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: rust-server/Dockerfile
+          push: true
+          # :latest is what the VPS runs; :<sha> is kept for rollbacks.
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          # Reuse compiled dependency layers between runs.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
 
     steps:
       - name: Deploy to VPS
         uses: appleboy/ssh-action@v1.0.3
-
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_TAG: ${{ github.sha }}
         with:
           host: ${{ vars.HOST }}
           username: ${{ vars.USERNAME }}
           # Private key must be a secret (masked in logs), never a repo variable.
           key: ${{ secrets.SSH_KEY }}
+          envs: GHCR_USER,GHCR_TOKEN,IMAGE_TAG
 
-          # Run scripts/deploy.sh as it is on origin/main: fetch, hard-reset,
-          # rebuild the artwork container, wait for it to answer HTTP.
+          # Run scripts/deploy.sh as it is on origin/main: sync the repo,
+          # pull the new image, restart the artwork container, wait for HTTP.
           script: |
             set -e
             git -C ~/apps/apple-music-artwork-search fetch -q origin main
-            git -C ~/apps/apple-music-artwork-search show origin/main:scripts/deploy.sh | bash
+            git -C ~/apps/apple-music-artwork-search show origin/main:scripts/deploy.sh \
+              | GHCR_USER="$GHCR_USER" GHCR_TOKEN="$GHCR_TOKEN" IMAGE_TAG="$IMAGE_TAG" bash

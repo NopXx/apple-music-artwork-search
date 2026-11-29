@@ -76,6 +76,7 @@ app.get('/api/debug', async (req, res) => {
 // GitHub star count for the nav badge. Cached server-side so visitors don't
 // each spend GitHub's 60-requests/hour unauthenticated limit.
 const GITHUB_REPO = 'NopXx/apple-music-artwork-search';
+const GITHUB_API_BASE = process.env.GITHUB_API_BASE || 'https://api.github.com';
 const STARS_TTL_MS = 15 * 60 * 1000;
 let starsCache = { stars: null, at: 0 };
 
@@ -84,7 +85,7 @@ app.get('/api/stars', async (req, res) => {
     return res.json({ stars: starsCache.stars });
   }
   try {
-    const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}`, {
+    const r = await fetch(`${GITHUB_API_BASE}/repos/${GITHUB_REPO}`, {
       headers: { 'Accept': 'application/vnd.github+json', 'User-Agent': 'apple-music-artwork-search' },
       signal: AbortSignal.timeout(5000),
     });
