@@ -1,0 +1,29 @@
+[package]
+name = "artwork-server"
+version = "1.0.0"
+edition = "2021"
+description = "Rust port of the Apple Music artwork search backend"
+
+[[bin]]
+name = "artwork-server"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", features = ["macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+tower-http = { version = "0.6", features = ["fs"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+indexmap = { version = "2", features = ["serde"] }
+futures = "0.3"
+regex = "1"
+url = "2"
+form_urlencoded = "1"
+base64 = "0.22"
+lru = "0.12"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"

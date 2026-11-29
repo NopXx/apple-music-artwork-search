@@ -1,0 +1,8 @@
+# Used only for builds of rust-server/Dockerfile (BuildKit picks up
+# <Dockerfile>.dockerignore), so the Node image's context is unaffected.
+# Allowlist: send only what the image needs.
+*
+!rust-server/Cargo.toml
+!rust-server/Cargo.lock
+!rust-server/src
+!public
