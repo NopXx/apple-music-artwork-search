@@ -389,7 +389,7 @@ main { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 32px;
 .bar #filterSeg { margin-left: auto; }
 .bar .search.inline { min-width: 280px; }
 
-/* Results filter: glass segmented control. (The player has its own .player .seg.) */
+/* Results filter: glass segmented control. */
 .bar .seg {
   display: flex;
   gap: 2px;
@@ -493,373 +493,258 @@ main { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 32px;
 
 .hero.hidden { display: none; }
 
+/* ── Detail modal: artwork stage on the left (on the release's own colours),
+   details and downloads on the right. On phones it becomes a bottom sheet.
+   --c-bg is set per release from Apple's palette in app.js. ── */
 .modal {
-  position: fixed; inset: 0;
-  background: rgba(0,0,0,0.38);
+  --sheet-bg: rgba(250, 251, 253, 0.8);
+  --chip: rgba(10, 15, 30, 0.05);
+  position: fixed; inset: 0; z-index: 100;
+  display: none; align-items: center; justify-content: center;
+  padding: 28px;
+  background: rgba(5, 8, 15, 0.42);
   -webkit-backdrop-filter: blur(10px) saturate(140%);
   backdrop-filter: blur(10px) saturate(140%);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
-  padding: 24px;
+}
+:root[data-theme="dark"] .modal {
+  --sheet-bg: rgba(20, 22, 29, 0.76);
+  --chip: rgba(255, 255, 255, 0.06);
 }
 .modal.open { display: flex; }
-/* ── Mini player, modelled on Musique's Classic layout: the cover blurred
-   as a backdrop over a palette gradient, a dark bottom fade so white text
-   always reads, plain white transport glyphs and a thin capsule scrubber.
-   Palette (--pg1..3) and the backdrop image are injected per track. ── */
-.player {
-  --ptx: #fff;
-  --pmu: rgba(255,255,255,0.65);
-  --pmu2: rgba(255,255,255,0.4);
-  --pln: rgba(255,255,255,0.18);
-  --pbg: #1b212a;
-  position: relative;
-  width: 100%;
-  max-width: 320px;
-  min-height: min(505px, calc(100dvh - 48px));
-  max-height: calc(100dvh - 48px);
-  border-radius: 22px;
-  overflow: hidden;
-  display: flex;
-  color: var(--ptx);
-  background: linear-gradient(135deg, var(--pg1, #2a3140), var(--pg2, #1b212a), var(--pg3, #0f1318));
-  isolation: isolate;
+
+.detail {
+  --c-bg: #2a3140;
+  position: relative; isolation: isolate;
+  /* Fixed height, so the card keeps its size across releases and modes. */
+  --dh: min(700px, calc(100dvh - 56px));
+  width: min(1040px, 100%); height: var(--dh); grid-template-rows: minmax(0, 1fr);
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  border-radius: 28px; overflow: hidden;
+  background: var(--sheet-bg); border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-hl), 0 40px 120px rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  animation: d-pop .35s cubic-bezier(.2, .9, .3, 1.2);
 }
-@media (max-width: 420px) {
-  .modal { padding: 10px; }
-  .player { max-width: 100%; }
+@keyframes d-pop { from { opacity: 0; transform: scale(.96) translateY(10px); } }
+
+/* Stage */
+.d-stage {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 18px; padding: 28px; min-height: 0;
+  background: var(--c-bg); color: #fff;
+  container-type: inline-size; /* lets .d-art size itself from the stage width (cqw) */
 }
-.player-backdrop { position: absolute; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
-.player-backdrop img {
+.d-stage-bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.d-stage-bg img {
   position: absolute; inset: -20%; width: 140%; height: 140%; object-fit: cover;
-  filter: blur(60px) saturate(2.4) brightness(0.85); opacity: 0.78;
+  filter: blur(60px) saturate(1.8) brightness(0.8); opacity: 0.7;
 }
-.player-backdrop img:not([src]) { display: none; }
-.player-backdrop::after {
-  content: ""; position: absolute; inset: 0;
-  background: linear-gradient(to bottom, transparent, rgba(0,0,0,0.45));
-}
-/* Dark base fade (guarantees contrast on light covers) + palette tint. */
-.player-fade {
-  position: absolute; left: 0; right: 0; bottom: 0; height: 320px; z-index: -1; pointer-events: none;
-  background:
-    linear-gradient(to bottom, transparent, color-mix(in srgb, var(--pg1, #000) 15%, transparent) 40%, color-mix(in srgb, var(--pg1, #000) 55%, transparent)),
-    linear-gradient(to bottom, transparent, rgba(0,0,0,0.12) 33%, rgba(0,0,0,0.45) 66%, rgba(0,0,0,0.85));
-}
-/* --head-h is the header row holding the copy/close capsule. The scrolling
-   body starts below it, so in Classic the capsule never covers the artwork —
-   not even when the options panel makes the body scroll. (Immersive's video
-   deliberately runs full bleed from the top, under the capsule.) */
-.player { --head-h: 70px; }
-.player-body {
-  flex: 1; min-width: 0;
-  margin-top: var(--head-h);
-  padding: 0 22px 14px;
-  overflow-y: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.player-body::-webkit-scrollbar { display: none; }
-.player .urlbox { scrollbar-width: none; -ms-overflow-style: none; }
-.player .urlbox::-webkit-scrollbar { display: none; }
-/* Top-right glass capsule: copy URL + close, in the header row above the art
-   (right edge lined up with the artwork's). */
-.top-pill {
-  position: absolute; top: 14px; right: 24px; z-index: 3;
-  display: flex; align-items: center; height: 46px; padding: 0 5px;
-  border-radius: 999px;
-}
-/* Clear glass: light blur and a bright rim, no tint of its own. It dims what's
-   behind a little (like the iOS capsule turning grey over a white cover), so
-   the white glyphs still read on light artwork. Overrides .glass. */
-.top-pill.glass {
-  background: rgba(255,255,255,0.06);
-  border: 1px solid rgba(255,255,255,0.4);
-  box-shadow: inset 0 1px 1px rgba(255,255,255,0.55), inset 0 -1px 1px rgba(255,255,255,0.15), 0 6px 18px rgba(0,0,0,0.18);
-  backdrop-filter: blur(6px) saturate(170%) brightness(0.8);
-  -webkit-backdrop-filter: blur(6px) saturate(170%) brightness(0.8);
-}
-.top-pill button {
-  width: 50px; height: 38px; border-radius: 999px;
-  display: flex; align-items: center; justify-content: center; color: #fff;
-  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.35)); /* keeps glyphs readable on light covers */
-  transition: background .15s, transform .15s;
-}
-.top-pill button:hover { background: rgba(255,255,255,0.18); }
-.top-pill button:active { transform: scale(0.9); }
-.top-pill svg { width: 21px; height: 21px; }
-.top-pill button.copied { color: #6ad3ff; }
+.d-stage-bg img:not([src]) { display: none; }
+.d-stage-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,0.05), rgba(0,0,0,0.35)); }
 
-.player-art {
-  position: relative; border-radius: 14px; overflow: hidden;
-  aspect-ratio: 1; margin: 0 2px; background: rgba(255,255,255,0.06);
-  box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+/* Every mode uses the same art height (--ah), so the Still / 1:1 / 9:16 switch
+   and the player below it never move; only the width follows the ratio. */
+.d-art {
+  --ah: min(420px, calc(var(--dh) - 230px), calc(100cqw - 56px));
+  position: relative; flex-shrink: 0; height: var(--ah); width: auto; aspect-ratio: 1;
+  border-radius: 14px; overflow: hidden; background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
 }
-.player-art.tall { aspect-ratio: 3 / 4; }
-.player-art img, .player-art video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.player-art .poster { position: absolute; inset: 0; }
-.player-art video { position: relative; transition: opacity .35s ease; }
-.player-art.loading video { opacity: 0; }
+/* Apple's "tall" motion is usually 3:4; --vr (set from the video in app.js) gives the real ratio. */
+.d-art.tall { aspect-ratio: var(--vr, 3 / 4); }
+.d-art img, .d-art video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.d-art .poster { position: absolute; inset: 0; }
+.d-art video { position: relative; transition: opacity .35s ease; }
+.d-art.loading video { opacity: 0; }
+.d-badge {
+  position: absolute; top: 10px; z-index: 1; display: flex; align-items: center; gap: 6px;
+  padding: 4px 9px; border-radius: 999px; font-family: var(--mono); font-size: 10.5px; color: #fff;
+  background: rgba(0, 0, 0, 0.45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.d-badge.res { left: 10px; }
+.d-badge.live { right: 10px; font-weight: 700; }
+.d-badge.live i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 6px var(--accent); animation: d-blink 1.2s infinite; }
+.d-art.loading .d-badge.live i { animation-duration: .5s; }
+@keyframes d-blink { 50% { opacity: .3; } }
 
+.d-mode {
+  display: flex; gap: 2px; padding: 4px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.18);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+}
+.d-mode[hidden] { display: none; }
+.d-mode button { padding: 7px 16px; border-radius: 999px; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.78); transition: background .2s, color .2s; }
+.d-mode button:hover { color: #fff; }
+.d-mode button.on { background: rgba(255, 255, 255, 0.92); color: #111; }
 
-/* Quality reads as a plain text line ("LOSSLESS · DOLBY ATMOS"), Atmos brighter. */
-.player .quality { display: flex; flex-wrap: wrap; align-items: baseline; margin-top: 18px; }
-.player .quality:empty { display: none; }
-.player .qb {
-  font-family: var(--mono); font-size: 10px; font-weight: 500; text-transform: uppercase;
-  letter-spacing: 0.08em; color: rgba(255,255,255,0.8); white-space: nowrap;
-  text-shadow: 0 1px 4px rgba(0,0,0,0.6); /* no pill behind it now, so help it on light covers */
+/* Preview player under the art */
+.d-mini { width: min(100%, 420px); display: flex; align-items: center; gap: 12px; }
+.d-mini[hidden] { display: none; }
+.d-play {
+  flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; background: #fff; color: #111; transition: transform .15s;
 }
-.player .qb + .qb::before { content: "\00b7"; margin: 0 7px; color: rgba(255,255,255,0.55); }
-.player .qb-atmos { color: #fff; font-weight: 700; }
+.d-play:active { transform: scale(.92); }
+.d-play svg { width: 18px; height: 18px; }
+.d-track { flex: 1; min-width: 0; }
+.d-track input[type=range] {
+  -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 4px; border-radius: 2px; cursor: pointer;
+  background: linear-gradient(to right, #fff var(--pct, 0%), rgba(255, 255, 255, 0.25) var(--pct, 0%));
+}
+.d-track input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 0; height: 0; }
+.d-track input[type=range]::-moz-range-thumb { width: 0; height: 0; border: none; background: transparent; }
+.d-mini:hover input[type=range]::-webkit-slider-thumb { width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+.d-mini:hover input[type=range]::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+.d-times { display: flex; justify-content: space-between; margin-top: 6px; font-family: var(--mono); font-size: 10.5px; color: rgba(255, 255, 255, 0.7); }
 
-.player-head {
-  display: flex; align-items: center; gap: 12px;
-  margin-top: 8px; text-shadow: 0 1px 3px rgba(0,0,0,0.35);
+/* Info */
+.d-info { display: flex; flex-direction: column; min-height: 0; color: var(--fg); }
+.d-head { display: flex; align-items: flex-start; gap: 12px; padding: 26px 26px 0; }
+.d-head-txt { flex: 1; min-width: 0; }
+.d-kicker { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.d-title {
+  font-family: var(--display); font-size: 28px; font-weight: 800; letter-spacing: -.025em; line-height: 1.12; margin-top: 6px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.head-text { flex: 1; min-width: 0; }
-/* Open in Apple Music: a glass " Music" pill beside the title. */
-.head-btn {
-  flex-shrink: 0; height: 32px; padding: 0 13px 0 11px; border-radius: 999px;
-  display: inline-flex; align-items: center; gap: 3px; color: #fff;
-  font-size: 13px; font-weight: 600; letter-spacing: -0.01em; text-shadow: none;
-  transition: transform .15s, background .15s;
+.d-artist { font-size: 16px; font-weight: 500; color: var(--mute); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Copy + close, styled like the results filter (.bar .seg): a glass capsule
+   whose close button sits on the raised "selected" pill. */
+.d-pill {
+  flex-shrink: 0; display: flex; gap: 2px; padding: 3px; border-radius: var(--r-pill);
+  background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-hl), var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
-.head-btn:hover { background: rgba(255,255,255,0.2); }
-.head-btn:active { transform: scale(0.94); }
-.head-btn svg { width: 15px; height: 15px; margin-top: -2px; }
-.player-head .t {
-  font-size: 17px; font-weight: 700; line-height: 1.25;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.d-pill button {
+  width: 42px; height: 32px; border-radius: var(--r-pill); display: grid; place-items: center;
+  color: var(--mute); transition: background .15s, color .15s, box-shadow .15s, transform .15s;
 }
-.player-head .a {
-  font-size: 13px; font-weight: 500; color: var(--pmu); margin-top: 4px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.d-pill button:hover { color: var(--fg); }
+.d-pill #modalCloseBtn, .d-pill button:hover {
+  background: var(--seg-on); color: var(--fg);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,0.35);
 }
-/* Scrolling line (see layoutMarquee in app.js): no ellipsis, soft right edge. */
-.player-head .marquee {
-  text-overflow: clip;
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
-}
-.mq-track { display: inline-block; white-space: nowrap; will-change: transform; }
-.mq-track > span { display: inline-block; }
+.d-pill button:active { transform: scale(.92); }
+.d-pill svg { width: 16px; height: 16px; }
 
-.player-scrub { margin-top: 12px; }
-.player-scrub[hidden] { display: none; }
-/* Capsule sliders: the preview scrubber and the volume bar share one look. */
-.player-scrub input[type=range], .player-volume input[type=range] {
-  --pct: 0%;
-  display: block; width: 100%; height: 4px; margin: 0;
-  -webkit-appearance: none; appearance: none; border-radius: 999px; cursor: pointer;
-  background: linear-gradient(to right, rgba(255,255,255,0.78) var(--pct), rgba(255,255,255,0.18) var(--pct));
-}
-.player-scrub input[type=range]::-webkit-slider-thumb, .player-volume input[type=range]::-webkit-slider-thumb {
-  -webkit-appearance: none; width: 0; height: 0; border: none; background: transparent;
-}
-.player-scrub input[type=range]::-moz-range-thumb, .player-volume input[type=range]::-moz-range-thumb { width: 0; height: 0; border: none; background: transparent; }
-.player-scrub:hover input[type=range]::-webkit-slider-thumb, .player-volume:hover input[type=range]::-webkit-slider-thumb { width: 10px; height: 10px; border-radius: 50%; background: #fff; }
-.player-scrub:hover input[type=range]::-moz-range-thumb, .player-volume:hover input[type=range]::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+.d-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 26px 24px; scrollbar-width: thin; }
+.d-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.d-chips:empty { display: none; }
+.d-chip { font-size: 11.5px; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: var(--chip); }
+.d-chip.q { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 
-.player-volume { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-.player-volume[hidden] { display: none; }
-.player-volume .vol-ic { flex-shrink: 0; width: 14px; height: 14px; color: var(--pmu2); }
-.player-volume button.vol-ic { display: flex; align-items: center; justify-content: center; transition: color .15s; }
-.player-volume button.vol-ic:hover { color: #fff; }
-.player-volume button.vol-ic svg { width: 14px; height: 14px; }
-.player-volume.muted input[type=range] { opacity: 0.45; }
-.player-scrub .times {
-  display: flex; align-items: center; margin-top: 5px;
-  font-size: 10px; font-weight: 600; color: var(--pmu2); font-variant-numeric: tabular-nums;
+.d-meta {
+  display: grid; grid-template-columns: repeat(2, 1fr); margin-top: 16px;
+  border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
 }
-.player-scrub .times > span:first-child, .player-scrub .times > span:last-child { min-width: 34px; }
-.player-scrub .times > span:last-child { text-align: right; }
-.player-scrub .scrub-label { flex: 1; text-align: center; }
+/* Cell dividers as shadows (clipped at the outer edge), so a short last row
+   leaves plain space instead of a differently tinted gap. */
+.d-meta > div { padding: 11px 12px; min-width: 0; box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line); }
+.d-meta > div.wide { grid-column: span 2; }
+.d-meta dt { font-size: 10.5px; color: var(--mute); text-transform: uppercase; letter-spacing: .06em; }
+.d-meta dd { font-size: 13.5px; font-weight: 600; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d-meta dd.mono { font-family: var(--mono); font-size: 12.5px; }
 
-.player-transport { display: flex; align-items: center; justify-content: space-evenly; margin-top: 10px; }
-.player-transport .tr {
-  width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
-  color: #fff; background: transparent; border-radius: 50%; transition: transform .12s, opacity .12s;
+.d-section { margin-top: 22px; }
+.d-section h3 {
+  display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px;
+  font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--mute);
 }
-.player-transport .tr svg { width: 20px; height: 20px; }
-.player-transport .tr.main svg { width: 30px; height: 30px; }
-.player-transport .tr:active:not(:disabled) { transform: scale(0.9); }
-.player-transport .tr:disabled { opacity: 0.3; cursor: default; }
+.d-section h3 small { font-size: 11px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.d-tabs { display: inline-flex; gap: 2px; padding: 3px; margin-bottom: 10px; border-radius: 10px; background: var(--chip); }
+.d-tabs[hidden] { display: none; }
+.d-tabs button { padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--mute); }
+.d-tabs button.on { background: var(--sheet-bg); color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
 
-/* ── Bottom bar, after iOS 26 Liquid Glass tab bars: a glass capsule of
-   icon-over-label tabs (Still / 1:1 / 9:16) plus a separate round glass
-   ⋯ button. The selected tab sits on a dark pill that, on change, lifts
-   into a clear lens, slides with a springy overshoot and settles again. ── */
-.player-bar { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-.glass {
-  background: rgba(38,38,44,0.42);
-  border: 1px solid rgba(255,255,255,0.14);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 8px 22px rgba(0,0,0,0.25);
-  backdrop-filter: blur(14px) saturate(170%); -webkit-backdrop-filter: blur(14px) saturate(170%);
+.d-dl { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.d-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.d-row:first-child { border-top: 0; }
+.d-thumb { width: 34px; height: 34px; flex-shrink: 0; border-radius: 7px; object-fit: cover; background: var(--chip); }
+.d-thumb.tall { width: 22px; height: 38px; margin: -2px 6px; }
+.d-select { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+.d-select select {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 38px; padding: 0 34px 0 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--chip); color: var(--fg);
+  font-family: var(--mono); font-size: 13px; font-weight: 600; cursor: pointer;
+  text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
 }
-.art-mode {
-  --n: 3; --i: 0;
-  position: relative; flex: 1; display: flex; padding: 4px;
-  border-radius: 999px;
-  touch-action: pan-y; user-select: none; -webkit-user-select: none; /* horizontal drags are ours */
+.d-select select:hover { border-color: var(--line-strong); }
+.d-select select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.d-select option { color: #111; background: #fff; }
+.d-select svg { position: absolute; right: 11px; width: 15px; height: 15px; color: var(--mute); pointer-events: none; }
+.d-row .act { display: flex; gap: 4px; }
+.d-ic {
+  width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--mute);
+  transition: background .15s, color .15s;
 }
-.art-mode.dragging { cursor: grabbing; }
-.art-mode.dragging .glass-ind { transition: none; } /* follow the pointer 1:1 */
-.art-mode.dragging button { transition-delay: 0s; }
-/* While dragging, only the tab under the lens is lit. */
-.art-mode.dragging button.on:not(.peek) { color: rgba(255,255,255,0.9); }
-.art-mode.dragging button.on:not(.peek) svg rect { fill-opacity: 0; }
-.art-mode button.peek { color: #6ad3ff; }
-.art-mode[hidden] { display: none; }
-.art-mode button {
-  position: relative; z-index: 1; flex: 1; min-width: 0;
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 6px 0 5px; border-radius: 999px;
-  font-size: 10.5px; font-weight: 600; color: rgba(255,255,255,0.9);
-  transition: color .2s ease .12s;
-}
-.art-mode button svg { width: 20px; height: 20px; }
-.art-mode button.on { color: #6ad3ff; }
-.art-mode button.on svg rect { fill: currentColor; fill-opacity: 0.22; } /* filled glyph when selected */
-.art-mode.loading button.on svg { animation: art-loading 0.9s ease-in-out infinite; }
-@keyframes art-loading { 50% { opacity: 0.4; } }
+.d-ic:hover { background: var(--chip); color: var(--fg); }
+.d-ic svg { width: 15px; height: 15px; }
+.d-ic.primary { background: var(--accent); color: var(--accent-fg); }
+.d-ic.primary:hover { background: #ff4560; color: #fff; }
 
-/* The indicator: one equal-width slot per tab, moved by --i. */
-.glass-ind {
-  position: absolute; top: 4px; bottom: 4px; left: 4px;
-  width: calc((100% - 8px) / var(--n));
-  transform: translateX(calc(var(--i) * 100%));
-  transition: transform .52s cubic-bezier(.3, 1.32, .5, 1);
-  pointer-events: none;
+.d-foot { display: flex; gap: 8px; padding: 14px 26px 22px; border-top: 1px solid var(--line); }
+.d-arrows { display: flex; gap: 6px; }
+.d-btn {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+  height: 44px; padding: 0 16px; border-radius: 14px; white-space: nowrap;
+  font-size: 14px; font-weight: 700; transition: transform .15s, opacity .15s;
 }
-.art-mode.no-anim .glass-ind, .art-mode.no-anim .glass-lens { transition: none; }
-.glass-lens {
-  position: absolute; inset: 0; border-radius: 999px;
-  background: rgba(0,0,0,0.34);
-  transition: transform .34s cubic-bezier(.3, 1.45, .5, 1), background .25s, box-shadow .25s, border-color .25s;
-  border: 1px solid transparent;
-}
-/* While moving, the pill lifts above the tabs as a clear lens: bigger,
-   brightening what's under it, with a light rim and faint chromatic edges. */
-.art-mode.lift .glass-ind { z-index: 2; }
-.art-mode.lift .glass-lens {
-  transform: scale(1.2, 1.34);
-  background: rgba(255,255,255,0.08);
-  border-color: rgba(255,255,255,0.35);
-  backdrop-filter: brightness(1.3) saturate(1.9); -webkit-backdrop-filter: brightness(1.3) saturate(1.9);
-  box-shadow:
-    inset 0 1px 2px rgba(255,255,255,0.6), inset 0 -1px 2px rgba(255,255,255,0.2),
-    -3px 0 8px rgba(90,210,255,0.35), 3px 0 8px rgba(255,90,210,0.25),
-    0 8px 20px rgba(0,0,0,0.35);
+.d-btn:active { transform: scale(.97); }
+.d-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+.d-btn.ghost { background: var(--chip); }
+.d-arrows .d-btn { flex: 0 0 44px; padding: 0; }
+.d-btn:disabled { opacity: .35; cursor: default; transform: none; }
+.d-btn.primary {
+  background: linear-gradient(160deg, #ff5f6d, var(--accent)); color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
+.toast {
+  position: fixed; left: 50%; bottom: 28px; z-index: 200; pointer-events: none;
+  padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-hl), var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  opacity: 0; transform: translate(-50%, 20px); transition: opacity .25s, transform .25s;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* Phones: bottom sheet. Copy/close float over the stage, the art shrinks so the
+   title shows on the first screen, and prev/next become a horizontal swipe. */
+@media (max-width: 760px) {
+  .modal { padding: 0; align-items: flex-end; }
+  .detail {
+    --dh: 92dvh; grid-template-columns: 1fr; grid-template-rows: auto; overflow-y: auto; overscroll-behavior: contain;
+    border-radius: 26px 26px 0 0; animation: d-up .35s cubic-bezier(.2, .9, .3, 1);
+  }
+  @keyframes d-up { from { transform: translateY(40%); opacity: .4; } }
+  .detail::before {
+    content: ""; position: absolute; top: 8px; left: 50%; z-index: 3; transform: translateX(-50%);
+    width: 38px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.5);
+  }
+  /* Top padding clears the copy/close capsule with a small gap, so it never covers the art. */
+  .d-stage { min-height: 0; gap: 14px; padding: 76px 20px 20px; }
+  .d-pill { top: 12px; }
+  .d-art { --ah: min(270px, 72cqw, 36dvh); }
+  .d-art.tall .d-badge.live { font-size: 0; gap: 0; padding: 6px; }
+  .d-mini { width: 100%; }
+  .d-pill {
+    position: absolute; top: 14px; right: 14px; z-index: 4;
+  }
+  .d-info { min-height: 0; } /* the whole sheet scrolls here, so the sticky footer sticks to its bottom */
+  .d-head { padding: 20px 20px 0; }
+  .d-title { font-size: 24px; }
+  .d-scroll { flex: 1 0 auto; min-height: auto; overflow: visible; padding: 16px 20px 20px; }
+  .d-meta { grid-template-columns: repeat(2, 1fr); }
+  .d-arrows { display: none; }
+  .d-btn.ghost { flex: 0 0 auto; }
+  .d-foot {
+    position: sticky; bottom: 0; padding: 12px 20px calc(14px + env(safe-area-inset-bottom));
+    background: var(--sheet-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .glass-ind, .glass-lens { transition: none; }
-  .art-mode.lift .glass-ind { z-index: auto; }
-  .art-mode.lift .glass-lens { transform: none; background: rgba(0,0,0,0.34); border-color: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
-}
-
-.menu-btn {
-  flex-shrink: 0; margin-left: auto; width: 52px; height: 52px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center; color: #fff;
-  transition: transform .15s;
-}
-.menu-btn:active { transform: scale(0.92); }
-.menu-btn[aria-expanded="true"] { background: rgba(255,255,255,0.18); }
-.menu-btn svg { width: 20px; height: 20px; }
-
-/* ⋯ menu. Lives on the card, not in the scrolling body, so it never gets
-   clipped; app.js places it just above the menu button. */
-.player-menu {
-  position: absolute; z-index: 5; min-width: 210px; padding: 6px;
-  display: flex; flex-direction: column;
-  background: rgba(22,22,28,0.88); border: 1px solid rgba(255,255,255,0.12);
-  border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.45);
-  backdrop-filter: blur(16px) saturate(160%); -webkit-backdrop-filter: blur(16px) saturate(160%);
-}
-.player-menu[hidden] { display: none; }
-.player-menu > a, .player-menu > button {
-  display: flex; align-items: center; gap: 10px; width: 100%;
-  padding: 8px 10px; border-radius: 8px; text-align: left;
-  font-size: 13px; font-weight: 500; color: #fff;
-}
-.player-menu > a:hover, .player-menu > button:hover { background: rgba(255,255,255,0.1); }
-.player-menu svg { width: 15px; height: 15px; flex-shrink: 0; color: rgba(255,255,255,0.7); }
-.player-menu #adjBtn[aria-expanded="true"] { background: rgba(255,255,255,0.08); }
-
-/* ── Immersive layout (Musique's tallLayout), used while tall 9:16 motion
-   plays: the video runs edge to edge over the top 85% and fades out over
-   its last 250px into the palette gradient, with the controls laid over
-   the bottom. ── */
-.player.immersive {
-  height: min(505px, calc(100dvh - 48px));
-  background: linear-gradient(135deg, var(--pg2, #1b212a), var(--pg2, #1b212a), var(--pg3, #0f1318));
-}
-.player.immersive .player-backdrop { display: none; }
-.player.immersive .player-art {
-  position: absolute; top: 0; left: 0; right: 0; z-index: -2; /* under .player-fade */
-  /* Full bleed from the top edge, under the capsule. The box takes the
-     video's own ratio (--vr, set in app.js) at full card width, so 'cover'
-     never crops the sides; only a ratio taller than the card trims top/bottom. */
-  height: auto; aspect-ratio: var(--vr, 3 / 4); max-height: 100%; margin: 0;
-  border-radius: 0; box-shadow: none; background: transparent;
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 250px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 250px), transparent);
-}
-.player.immersive .player-body {
-  display: flex; flex-direction: column;
-  padding: 0 22px 14px;
-}
-/* Spacer that pushes the controls to the bottom but collapses when the
-   options panel makes the content taller than the card, so it can scroll. */
-.player.immersive .player-body::before { content: ""; flex: 1 0 0; }
-.player.immersive .quality { margin-top: 0; }
-.player.immersive .player-head .t { font-size: 20px; font-weight: 800; }
-.player.immersive .player-head .a { font-size: 15px; color: rgba(255,255,255,0.55); margin-top: 3px; }
-.player.immersive .player-scrub { margin-top: 16px; }
-.player.immersive .player-scrub input[type=range] { height: 5px; }
-.player.immersive .player-scrub .times { font-size: 11px; margin-top: 6px; }
-.player.immersive .player-transport { margin-top: 14px; }
-.player.immersive .player-transport .tr svg { width: 24px; height: 24px; }
-.player.immersive .player-transport .tr.main svg { width: 40px; height: 40px; }
-.player.immersive .player-bar { margin-top: 10px; }
-
-.player-adjust {
-  margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--pln);
-  display: flex; flex-direction: column; gap: 16px;
-}
-.player-adjust[hidden] { display: none; }
-
-.player .row { display: flex; flex-direction: column; gap: 8px; }
-.player .row[hidden] { display: none; }
-.player .lbl {
-  font-family: var(--mono); font-size: 10px; text-transform: uppercase;
-  letter-spacing: 0.08em; color: var(--pmu);
-}
-.player .seg {
-  display: flex; flex-wrap: wrap; border: 1px solid var(--pln);
-  width: fit-content; border-radius: var(--r-pill); overflow: hidden;
-}
-.player .seg button {
-  padding: 7px 14px; font-family: var(--mono); font-size: 12px;
-  border-right: 1px solid var(--pln); color: var(--pmu); background: transparent;
-}
-.player .seg button:last-child { border-right: none; }
-.player .seg button.on, .player .seg button.active { background: #fff; color: #111; }
-.player .select { display: inline-block; }
-.player .select[hidden] { display: none; }
-.player .select select {
-  font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;
-  color: var(--ptx); background: transparent; border: 1px solid var(--pln);
-  border-radius: var(--r-pill); padding: 7px 14px; cursor: pointer;
-}
-.player .select select option { color: #111; }
-.player .urlbox {
-  font-family: var(--mono); font-size: 11px; padding: 10px 12px;
-  border: 1px solid var(--pln); background: rgba(0,0,0,0.14);
-  word-break: break-all; color: var(--pmu); max-height: 70px; overflow: auto; border-radius: var(--r-sm);
+  .detail { animation: none; }
+  .d-badge.live i { animation: none; }
 }
 
 /* The floating nav gets crowded once the search pill shows; shed extras early. */
